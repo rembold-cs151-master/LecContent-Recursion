@@ -1,7 +1,9 @@
 import random
 from pgl import GWindow, GRect, GOval
+from rich import print
 
 CELL_SIZE = 50
+
 
 def generate_maze(rows, cols):
     # 1. Initialize with all walls (1 = wall, 0 = path)
@@ -63,8 +65,19 @@ def visualize(maze):
     height = len(maze)
     width = len(maze[0])
 
+    print(
+"""
+You can click in this window to move the marker and set a square
+as being "visited" (as indicated by the small square in the upper
+left of the cell). When you have the path worked out, you can drag
+the path from the start to the end to check it. Double click to wipe
+out the path if you need to try again.
+""")
+
 
     gw = GWindow(width*CELL_SIZE, height*CELL_SIZE)
+    gw.drag_active = False
+    visited = []
     marker = GOval(CELL_SIZE*.75, CELL_SIZE * .75)
     marker.set_filled(True)
     marker.set_fill_color('orange')
@@ -79,7 +92,9 @@ def visualize(maze):
         visited.set_fill_color('lightgray')
         gw.add(visited)
 
+    rect_grid = []
     for r in range(height):
+        rect_row = []
         for c in range(width):
             rect = GRect(c*CELL_SIZE, r*CELL_SIZE, CELL_SIZE, CELL_SIZE)
             if maze[r][c] == 'S':
@@ -94,14 +109,69 @@ def visualize(maze):
                 rect.set_filled(True)
             gw.add(rect)
             rect.send_to_back()
+            rect_row.append(rect)
+        rect_grid.append(rect_row)
 
     def click_move(e):
         mx, my = e.get_x(), e.get_y()
         r, c = my // CELL_SIZE, mx // CELL_SIZE
         print(f"[{r}][{c}]")
+        visited.append((r,c))
         place_marker(r,c)
 
+    def hl_path(e):
+        mx, my = e.get_x(), e.get_y()
+        r, c = my // CELL_SIZE, mx // CELL_SIZE
+        if (r,c) == (1,1):
+            gw.drag_active = True
+
+        if not gw.drag_active:
+            return 
+        sq = rect_grid[r][c]
+        if len(visited) == 0 or (r,c) != visited[-1]:
+            if maze[r][c] != 'X':
+                visited.append((r,c))
+                sq.set_filled(True)
+                sq.set_fill_color("purple")
+                if maze[r][c] == 'E':
+                    from maze_solver import solve
+                    deep_maze = [row[:] for row in maze]
+                    sol = solve(1,1,deep_maze)
+                    compare_solution(visited, sol)
+
+    def reset_path(e):
+        visited.clear()
+        for r in range(height):
+            for c in range(width):
+                sq = rect_grid[r][c]
+                if maze[r][c] == 'E':
+                    sq.set_fill_color('red')
+                elif maze[r][c] == 'S':
+                    sq.set_fill_color('green')
+                elif maze[r][c] == 'X':
+                    sq.set_fill_color('black')
+                else:
+                    sq.set_fill_color('white')
+
+    def unset_drag(e):
+        if gw.drag_active:
+            gw.drag_active = False
+
+
+
+    def compare_solution(visited, sol):
+        for i, (vstep, sstep) in enumerate(zip(visited, sol)):
+            if vstep == sstep:
+                col = 'green'
+            else:
+                col = 'red'
+            print(f"Step {i}: {sstep} - [{col}]{vstep}[/{col}]")
+
+
     gw.add_event_listener('click', click_move)
+    gw.add_event_listener('drag', hl_path)
+    gw.add_event_listener('dblclick', reset_path)
+    gw.add_event_listener('mouseup', unset_drag)
 
 
 

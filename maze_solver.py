@@ -1,3 +1,11 @@
+"""
+A simple recursive maze solver
+
+In the maze, "S" represents the starting tile and "E" the ending tile.
+Walls are denoted with an "X", and spaces that have already been visited
+with a "V".
+"""
+
 from maze_utils import generate_maze, visualize
 
 
